@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Residual State</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Courier New', monospace;
+      background: #0a0a0a;
+      color: #ffffff;
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+      overflow: hidden;
+      gap: 20px;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 20px;
+      width: 100%;
+      max-width: 1600px;
+      height: calc(100vh - 32px);
+    }
+
+    #left-ui {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 240px;
+      max-width: 280px;
+      padding: 16px;
+      background: #0f0f0f;
+      border: 1px solid #222;
+      border-radius: 4px;
+    }
+
+    #right-ui {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 240px;
+      max-width: 280px;
+      padding: 16px;
+      background: #0f0f0f;
+      border: 1px solid #222;
+      border-radius: 4px;
+    }
+
+    #center-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      color: #44aaff;
+      text-shadow: 0 0 10px rgba(68, 170, 255, 0.3);
+    }
+
+    .tagline {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 16px;
+      line-height: 1.5;
+      border-bottom: 1px solid #333;
+      padding-bottom: 12px;
+    }
+
+    #canvas-container {
+      border: 2px solid #222;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(68, 170, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+
+    #collapse-text {
+      min-height: 40px;
+      padding: 12px 16px;
+      background: #1a0a0a;
+      border: 2px solid #ff4444;
+      border-radius: 4px;
+      text-align: center;
+      font-size: 14px;
+      color: #ff8888;
+      letter-spacing: 1.5px;
+      line-height: 1.5;
+      width: 100%;
+      max-width: 700px;
+      font-weight: bold;
+      text-shadow: 0 0 15px rgba(255, 68, 68, 0.5);
+    }
+
+    #rule-log {
+      font-size: 11px;
+      color: #bbb;
+      padding: 12px;
+      background: #1a1a1a;
+      border: 1px solid #444;
+      border-radius: 4px;
+      width: 100%;
+      max-width: 700px;
+      line-height: 1.6;
+      max-height: 70px;
+      overflow-y: auto;
+    }
+
+    #rule-log::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    #rule-log::-webkit-scrollbar-track {
+      background: #0a0a0a;
+    }
+
+    #rule-log::-webkit-scrollbar-thumb {
+      background: #333;
+      border-radius: 2px;
+    }
+
+    #stress-bar {
+      width: 100%;
+      flex: 1;
+      background: #0a0a0a;
+      border: 2px solid #333;
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
+    }
+
+    #stress-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 0%;
+      background: linear-gradient(to top, #44aaff, #66ccff);
+      transition: height 0.1s ease-out, background 0.3s ease;
+      box-shadow: 0 0 20px rgba(68, 170, 255, 0.5);
+    }
+
+    #stress-bar::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 19px,
+        #222 19px,
+        #222 20px
+      );
+      pointer-events: none;
+    }
+
+    .info {
+      font-size: 13px;
+      color: #fff;
+      padding: 12px 14px;
+      background: #1a1a1a;
+      border: 1px solid #444;
+      border-left: 3px solid #44aaff;
+      text-align: left;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      font-weight: 500;
+    }
+
+    .info:hover {
+      background: #1a1a1a;
+      border-left-color: #66ccff;
+    }
+
+    #cycle-count {
+      font-size: 20px;
+      font-weight: bold;
+      color: #44aaff;
+      padding: 14px;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .stats {
+      font-size: 12px;
+      color: #ddd;
+      padding: 12px;
+      background: #1a1a1a;
+      border: 1px solid #444;
+      border-radius: 2px;
+      line-height: 1.6;
+      min-height: 60px;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      color: #7aa7ff;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    .preset-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      font-size: 11px;
+      padding: 6px 10px;
+      background: #151515;
+      border: 1px solid #444;
+      color: #ddd;
+      cursor: pointer;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      transition: all 0.2s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: #44aaff;
+      color: #44aaff;
+    }
+
+    #entropy-chart {
+      width: 100%;
+      height: 80px;
+      background: #0a0a0a;
+      border: 1px solid #333;
+      border-radius: 4px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      padding: 8px 0;
+    }
+
+    button {
+      padding: 12px 24px;
+      background: linear-gradient(to bottom, #1a1a1a, #0f0f0f);
+      border: 2px solid #444;
+      color: #fff;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      min-width: 120px;
+      border-radius: 4px;
+      font-weight: bold;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    button:hover {
+      background: linear-gradient(to bottom, #2a2a2a, #1a1a1a);
+      border-color: #44aaff;
+      color: #44aaff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(68, 170, 255, 0.3);
+    }
+
+    button:active {
+      background: #0a0a0a;
+      transform: translateY(0);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    #start-btn {
+      background: linear-gradient(to bottom, #44aaff, #3399ee);
+      border-color: #66ccff;
+      color: #000;
+    }
+
+    #start-btn:hover {
+      background: linear-gradient(to bottom, #66ccff, #44aaff);
+      border-color: #88ddff;
+      color: #000;
+    }
+
+    .instructions {
+      font-size: 14px;
+      color: #fff;
+      text-align: center;
+      line-height: 1.7;
+      padding: 12px;
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 4px;
+      max-width: 700px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    #canvas-container canvas {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Left UI -->
+    <div id="left-ui">
+      <h1>Residual State</h1>
+      <p class="tagline">System that remembers its collapse</p>
+      <div id="cycle-count" class="info">Cycle 0</div>
+      <div id="entropy-display" class="info">Entropy: 0.00</div>
+      <div id="rule-mode" class="info">Rule: linear</div>
+      <div id="mutations-display" class="stats">No mutations yet</div>
+      <div class="panel-title">Presets</div>
+      <div class="preset-buttons">
+        <button class="preset-btn" data-preset="calm">Calm</button>
+        <button class="preset-btn" data-preset="fracture">Fracture</button>
+        <button class="preset-btn" data-preset="chaos">Chaos</button>
+      </div>
+      <div class="panel-title">Entropy Timeline</div>
+      <canvas id="entropy-chart" width="240" height="80"></canvas>
+    </div>
+
+    <!-- Center content (canvas + bottom info) -->
+    <div id="center-content">
+      <div id="canvas-container"></div>
+      <div id="collapse-text"></div>
+      <div id="rule-log" class="stats"></div>
+      <div class="controls">
+        <button id="start-btn">▶ Start System</button>
+        <button id="mute-btn">🔊 Mute</button>
+        <button id="record-btn">⏺ Record 12s</button>
+      </div>
+      <div class="instructions">
+        ★ Move pointer to inject stress. Hold to accelerate collapse.
+      </div>
+    </div>
+
+    <!-- Right UI -->
+    <div id="right-ui">
+      <span class="info">SYSTEM STRESS</span>
+      <div id="stress-bar">
+        <div id="stress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
