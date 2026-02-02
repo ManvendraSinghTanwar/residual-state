@@ -3,7 +3,7 @@ import { CONFIG } from './config';
 import { getState, updateState, applyFeedbackStress, applyPreset, addStress } from './state';
 import { initInput, updateInput } from './input';
 import { initVisuals, updateVisuals, renderVisuals, getEntityCount, setAudioMetrics } from './visuals';
-import { initAudio, startAudio, isAudioInitialized, updateTempo, toggleMute, getAudioMetrics, setVisualDensity } from './audio';
+import { initAudio, startAudio, isAudioInitialized, updateTempo, toggleMute, getAudioMetrics, setVisualDensity, getAudioStream } from './audio';
 import { initCollapse, updateCollapse } from './collapse';
 
 // ===== Main Application =====
@@ -84,23 +84,47 @@ const sketch = (p: p5) => {
       entropyCtx = entropyCanvas.getContext('2d');
     }
 
-    // Record button (12s)
+    // Record button (user-controlled, captures canvas + audio)
     const recordButton = document.getElementById('record-btn');
     if (recordButton) {
-      recordButton.addEventListener('click', () => {
-        if (isRecording || !canvasElement) return;
+      recordButton.addEventListener('click', async () => {
+        if (!canvasElement) return;
+
+        if (isRecording) {
+          // stop recording
+          if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+          return;
+        }
+
         if (!('MediaRecorder' in window)) {
           recordButton.textContent = 'Recording not supported';
           return;
         }
 
-        const stream = canvasElement.captureStream(30);
+        // capture canvas video
+        const canvasStream = canvasElement.captureStream(60);
+
+        // capture audio stream from Tone.js (if available)
+        const audioStream = getAudioStream();
+
+        // merge streams
+        const tracks: MediaStreamTrack[] = [];
+        canvasStream.getVideoTracks().forEach(t => tracks.push(t));
+        if (audioStream) audioStream.getAudioTracks().forEach(t => tracks.push(t));
+
+        const combined = new MediaStream(tracks);
+
         recordedChunks = [];
         try {
-          mediaRecorder = new MediaRecorder(stream);
-        } catch {
-          recordButton.textContent = 'Recording failed';
-          return;
+          const options: MediaRecorderOptions = { mimeType: 'video/webm;codecs=vp9,opus' };
+          mediaRecorder = new MediaRecorder(combined, options);
+        } catch (e) {
+          try {
+            mediaRecorder = new MediaRecorder(combined);
+          } catch (err) {
+            recordButton.textContent = 'Recording failed';
+            return;
+          }
         }
 
         mediaRecorder.ondataavailable = (event) => {
@@ -115,21 +139,14 @@ const sketch = (p: p5) => {
           a.download = `residual-clip-${Date.now()}.webm`;
           a.click();
           URL.revokeObjectURL(url);
-          recordButton.textContent = '⏺ Record 12s';
-          recordButton.removeAttribute('disabled');
+          recordButton.textContent = '⏺ Record';
           isRecording = false;
+          mediaRecorder = null;
         };
 
         mediaRecorder.start();
         isRecording = true;
-        recordButton.textContent = 'Recording...';
-        recordButton.setAttribute('disabled', 'true');
-
-        setTimeout(() => {
-          if (mediaRecorder && mediaRecorder.state === 'recording') {
-            mediaRecorder.stop();
-          }
-        }, 12000);
+        recordButton.textContent = '■ Stop Recording';
       });
     }
 
