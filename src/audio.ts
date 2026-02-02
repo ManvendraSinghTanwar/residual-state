@@ -17,6 +17,7 @@ let lastEntityCount = 0;
 let currentTempo: number = CONFIG.BASE_TEMPO;
 let currentDetune = 0;
 let lastPulseIntensity = 0;
+let _mediaStreamDestination: MediaStreamAudioDestinationNode | null = null;
 
 /**
  * Initialize audio system (must be called after user interaction)
@@ -37,6 +38,19 @@ export async function initAudio(): Promise<void> {
     },
   }).toDestination();
 
+  // Create a MediaStream destination so we can capture audio for recording
+  try {
+    const rawCtx = Tone.getContext().rawContext as AudioContext;
+    _mediaStreamDestination = rawCtx.createMediaStreamDestination();
+  } catch (e) {
+    _mediaStreamDestination = null;
+  }
+
+  // Also connect synths/reverb to mediaStreamDestination when available
+  if (_mediaStreamDestination) {
+    synth.connect(_mediaStreamDestination);
+  }
+
   // Create noise synth for pulse
   noiseSynth = new Tone.NoiseSynth({
     noise: { type: 'white' },
@@ -48,6 +62,7 @@ export async function initAudio(): Promise<void> {
   }).toDestination();
 
   noiseSynth.volume.value = AUDIO_CONFIG.NOISE_VOLUME;
+  if (_mediaStreamDestination) noiseSynth.connect(_mediaStreamDestination);
 
   // Create reverb for atmosphere
   reverb = new Tone.Reverb({
@@ -56,6 +71,7 @@ export async function initAudio(): Promise<void> {
 
   synth.connect(reverb);
   noiseSynth.connect(reverb);
+  if (_mediaStreamDestination && reverb) reverb.connect(_mediaStreamDestination);
 
   // Create bass synth for collapse rumble
   bassSynth = new Tone.MonoSynth({
@@ -69,8 +85,16 @@ export async function initAudio(): Promise<void> {
   }).toDestination();
 
   bassSynth.volume.value = -8;
+  if (_mediaStreamDestination) bassSynth.connect(_mediaStreamDestination);
 
   isInitialized = true;
+}
+
+/**
+ * Return a MediaStream of the audio output (if available).
+ */
+export function getAudioStream(): MediaStream | null {
+  return _mediaStreamDestination ? _mediaStreamDestination.stream : null;
 }
 
 /**

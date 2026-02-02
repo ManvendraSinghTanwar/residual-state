@@ -101,18 +101,37 @@ const sketch = (p: p5) => {
           return;
         }
 
+        // Ensure audio is initialized so Tone.js audio can be captured
+        if (!audioStarted) {
+          try {
+            await initAudio();
+            startAudio();
+            audioStarted = true;
+            // show mute button if hidden
+            const muteBtn = document.getElementById('mute-btn');
+            if (muteBtn) muteBtn.style.display = 'inline-block';
+          } catch (e) {
+            // Audio init may fail; proceed with canvas-only recording
+            console.warn('Audio init failed for recording:', e);
+          }
+        }
+
         // capture canvas video
         const canvasStream = canvasElement.captureStream(60);
 
         // capture audio stream from Tone.js (if available)
         const audioStream = getAudioStream();
 
-        // merge streams
-        const tracks: MediaStreamTrack[] = [];
-        canvasStream.getVideoTracks().forEach(t => tracks.push(t));
-        if (audioStream) audioStream.getAudioTracks().forEach(t => tracks.push(t));
-
-        const combined = new MediaStream(tracks);
+        // merge streams (video + audio) when audio available
+        let combined: MediaStream;
+        if (audioStream) {
+          const tracks: MediaStreamTrack[] = [];
+          canvasStream.getVideoTracks().forEach(t => tracks.push(t));
+          audioStream.getAudioTracks().forEach(t => tracks.push(t));
+          combined = new MediaStream(tracks);
+        } else {
+          combined = canvasStream; // fallback to canvas-only
+        }
 
         recordedChunks = [];
         try {
