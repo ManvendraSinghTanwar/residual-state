@@ -108,17 +108,15 @@ export function updateState(deltaTime: number): void {
     }
   }
 
-  // Entropy growth based on stress
-  if (state.stress > 0) {
-    const entropyGrowth = state.ruleMode === 'logistic'
-      ? CONFIG.ENTROPY_LOGISTIC_RATE * state.entropy * (1 - state.entropy / CONFIG.ENTROPY_CARRYING_CAP) * deltaTime
-      : CONFIG.ENTROPY_GROWTH_RATE * state.stress * deltaTime;
-    state.entropy = clamp(
-      state.entropy + entropyGrowth,
-      state.minEntropyFloor,
-      CONFIG.MAX_ENTROPY
-    );
-  }
+  // Entropy spikes directly with stress (real-time lock)
+  // Instead of gradual accumulation, entropy is proportional to current stress
+  const stressRatio = state.stress / CONFIG.MAX_STRESS;
+  const targetEntropy = stressRatio * CONFIG.MAX_ENTROPY;
+  state.entropy = clamp(
+    targetEntropy,
+    state.minEntropyFloor,
+    CONFIG.MAX_ENTROPY
+  );
 }
 
 /**
