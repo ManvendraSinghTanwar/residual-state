@@ -2,6 +2,8 @@
 
 An interactive audiovisual system where one global state drives all behavior. As stress accumulates, collapse becomes inevitable. Each collapse permanently mutates the system rules, creating emergent complexity through irreversible change.
 
+Watch the demo video: https://youtu.be/4ML-Z1zVNGE
+
 ## Overview
 
 Residual State demonstrates a system that **remembers its collapse**. Unlike traditional interactive art that resets after each interaction, this system maintains permanent mutations that accumulate with each cycle. The more it fails, the stranger it becomes.
